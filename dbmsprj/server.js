@@ -19,7 +19,7 @@ app.use(session({
     cookie: { 
         maxAge: 24 * 60 * 60 * 1000, // 24 hours
         httpOnly: true,
-        secure: false // set to true in production with HTTPS
+        secure: false
     }
 }));
 
@@ -33,20 +33,53 @@ const requireAuth = (req, res, next) => {
     if (req.session.userId) {
         next();
     } else {
-        res.status(401).json({ error: "Unauthorized" });
+        // If API request
+        if (req.xhr || req.path.startsWith('/api/')) {
+            res.status(401).json({ error: "Unauthorized" });
+        } else {
+            // If page request, redirect to login
+            res.redirect('/login.html');
+        }
     }
 };
 
-// Routes
+// PUBLIC ROUTES (no authentication needed)
 app.get('/', (req, res) => {
     if (req.session.userId) {
+        // If already logged in, go to dashboard
         res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    } else {
+        // If not logged in, go to login
+        res.sendFile(path.join(__dirname, 'public', 'login.html'));
+    }
+});
+
+// Serve login.html directly
+app.get('/login.html', (req, res) => {
+    if (req.session.userId) {
+        // If already logged in, redirect to dashboard
+        res.redirect('/');
     } else {
         res.sendFile(path.join(__dirname, 'public', 'login.html'));
     }
 });
 
-// Register with password hashing
+// Serve register.html directly
+app.get('/register.html', (req, res) => {
+    if (req.session.userId) {
+        // If already logged in, redirect to dashboard
+        res.redirect('/');
+    } else {
+        res.sendFile(path.join(__dirname, 'public', 'register.html'));
+    }
+});
+
+// PROTECTED ROUTES (require authentication)
+app.get('/index.html', requireAuth, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// API Routes
 app.post('/api/register', async (req, res) => {
     try {
         const { username, email, password } = req.body;
@@ -73,7 +106,6 @@ app.post('/api/register', async (req, res) => {
     }
 });
 
-// Login with password verification
 app.post('/api/login', async (req, res) => {
     try {
         const { username, password } = req.body;
@@ -99,13 +131,11 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
-// Logout
 app.post('/api/logout', (req, res) => {
     req.session.destroy();
     res.json({ success: true });
 });
 
-// Get current user
 app.get('/api/user', requireAuth, (req, res) => {
     res.json({ 
         username: req.session.username,
@@ -138,15 +168,12 @@ app.get('/api/expenses', requireAuth, async (req, res) => {
     }
 });
 
-// Get expense statistics
 app.get('/api/expenses/stats', requireAuth, async (req, res) => {
     try {
         const expenses = await Expense.find({ userId: req.session.userId });
         
-        // Calculate statistics
         const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
         
-        // Category breakdown
         const categoryStats = {};
         expenses.forEach(exp => {
             if (!categoryStats[exp.category]) {
@@ -155,7 +182,6 @@ app.get('/api/expenses/stats', requireAuth, async (req, res) => {
             categoryStats[exp.category] += exp.amount;
         });
         
-        // Monthly breakdown
         const monthlyStats = {};
         expenses.forEach(exp => {
             const month = exp.date.toLocaleString('default', { month: 'short', year: 'numeric' });

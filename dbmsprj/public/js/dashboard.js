@@ -1,5 +1,23 @@
 let categoryChart, trendChart;
+// Check authentication on page load
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        const res = await fetch('/api/user');
+        if (res.status === 401) {
+            // Not logged in, redirect to login
+            window.location.href = '/login.html';
+            return;
+        }
+        const data = await res.json();
+        document.getElementById('welcomeUser').textContent = `Welcome, ${data.username}! 👋`;
+        await loadExpenses();
+        await loadStats();
+    } catch (err) {
+        window.location.href = '/login.html';
+    }
+});
 
+// Rest of your dashboard.js code...
 // Load user and data on page load
 document.addEventListener('DOMContentLoaded', async () => {
     await loadUser();
