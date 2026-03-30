@@ -214,5 +214,33 @@ app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+//Update expense
+// Update expense
+app.put('/api/expenses/:id', requireAuth, async (req, res) => {
+    try {
+        const { title, amount, category, date, description } = req.body;
+        
+        const updatedExpense = await Expense.findOneAndUpdate(
+            { _id: req.params.id, userId: req.session.userId },
+            {
+                title,
+                amount,
+                category,
+                date: new Date(date),
+                description,
+                updatedAt: new Date()
+            },
+            { new: true } // Return updated document
+        );
+        
+        if (!updatedExpense) {
+            return res.status(404).json({ error: "Expense not found" });
+        }
+        
+        res.json({ success: true, expense: updatedExpense });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 app.listen(3000, () => console.log("Server running on port 3000"));
